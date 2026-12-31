@@ -1,0 +1,21 @@
+name: compare
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas
+      - run: python compare.py
+      - run: |
+          cat compare.md >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "swing-bot"
+          git config user.email "swing-bot@users.noreply.github.com"
+          git add compare.md
+          git diff --cached --quiet || (git commit -m "rule comparison" && git push)
