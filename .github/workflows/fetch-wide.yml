@@ -1,0 +1,37 @@
+name: fetch-wide
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas
+      - name: Save price history
+        run: |
+          python - <<'PY'
+          import pandas as pd, yfinance as yf
+          STOCKS = "ACC ADANIPORTS AMBUJACEM ASIANPAINT AUROPHARMA AXISBANK BAJAJ-AUTO BANKBARODA BHARTIARTL BHEL BOSCHLTD BPCL CIPLA COALINDIA DRREDDY EICHERMOT GAIL GRASIM HCLTECH HDFCBANK HEROMOTOCO HINDALCO HINDUNILVR ITC ICICIBANK IDEA INDUSINDBK INFY KOTAKBANK LT LUPIN M&M MARUTI NTPC ONGC POWERGRID RELIANCE SBIN SUNPHARMA TCS TATAPOWER TATASTEEL TECHM ULTRACEMCO WIPRO YESBANK ZEEL".split()
+          frames, missing = [], []
+          for t in ["^NSEI"] + [s + ".NS" for s in STOCKS]:
+              d = yf.download(t, period="10y", auto_adjust=False, progress=False, multi_level_index=False)
+              d = d[["Open", "High", "Low", "Close", "Volume"]].dropna()
+              if len(d) < 500:
+                  missing.append(t)
+                  continue
+              frames.append(d.round(2).assign(Ticker=t))
+          pd.concat(frames).to_csv("prices_wide.csv", index_label="Date")
+          print("Missing:", missing)
+          if len(frames) < 40 or "^NSEI" in missing:
+              raise SystemExit("Too many downloads failed")
+          PY
+      - run: |
+          git config user.name "swing-bot"
+          git config user.email "swing-bot@users.noreply.github.com"
+          git add prices_wide.csv
+          git diff --cached --quiet || (git commit -m "price history" && git push)
