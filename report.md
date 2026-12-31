@@ -1,4 +1,4 @@
-# Swing report, prices up to 30 Dec 2026
+# Swing report, prices up to 31 Dec 2026
 
 Stocks loaded: 15 of 15
 
