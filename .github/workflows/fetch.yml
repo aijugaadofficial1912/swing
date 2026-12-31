@@ -1,0 +1,33 @@
+name: fetch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas
+      - name: Save price history
+        run: |
+          python - <<'PY'
+          import pandas as pd, yfinance as yf
+          from swing import STOCKS
+          frames = []
+          for t in ["^NSEI"] + [s + ".NS" for s in STOCKS]:
+              d = yf.download(t, period="10y", auto_adjust=False, progress=False, multi_level_index=False)
+              d = d[["Open", "High", "Low", "Close", "Volume"]].dropna()
+              if len(d) < 500:
+                  raise SystemExit("Download failed for " + t)
+              frames.append(d.round(2).assign(Ticker=t))
+          pd.concat(frames).to_csv("prices.csv", index_label="Date")
+          PY
+      - run: |
+          git config user.name "swing-bot"
+          git config user.email "swing-bot@users.noreply.github.com"
+          git add prices.csv
+          git diff --cached --quiet || (git commit -m "price history" && git push)
